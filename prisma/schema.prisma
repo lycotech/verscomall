@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String
+  slug     String    @unique
+  products Product[]
+  createdAt DateTime @default(now())
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+}
+
+model Product {
+  id             String         @id @default(cuid())
+  name           String
+  slug           String         @unique
+  description    String
+  price          Int? // kobo; nullable when paymentEnabled = false
+  stock          Int            @default(0)
+  status         ProductStatus  @default(DRAFT)
+  paymentEnabled Boolean        @default(true)
+  categoryId     String?
+  category       Category?      @relation(fields: [categoryId], references: [id])
+  images         ProductImage[]
+  orderItems     OrderItem[]
+  quoteRequests  QuoteRequest[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([categoryId])
+  @@index([status])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  position  Int     @default(0)
+
+  @@index([productId])
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  FULFILLED
+  CANCELLED
+}
+
+enum PaymentProvider {
+  PAYSTACK
+  MONNIFY
+}
+
+model Order {
+  id                String          @id @default(cuid())
+  orderNumber       String          @unique
+  customerName      String
+  email             String
+  phone             String
+  shippingAddress   String
+  status            OrderStatus     @default(PENDING)
+  paymentProvider   PaymentProvider
+  providerReference String          @unique
+  totalAmount       Int // kobo
+  currency          String          @default("NGN")
+  items             OrderItem[]
+  webhookPayload    Json?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([email])
+  @@index([status])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  unitPrice Int // kobo, snapshot at purchase time
+
+  @@index([orderId])
+}
+
+enum QuoteStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+model QuoteRequest {
+  id        String      @id @default(cuid())
+  productId String
+  product   Product     @relation(fields: [productId], references: [id])
+  name      String
+  email     String
+  phone     String
+  quantity  Int?
+  message   String?
+  status    QuoteStatus @default(NEW)
+  createdAt DateTime    @default(now())
+
+  @@index([productId])
+  @@index([status])
+}
